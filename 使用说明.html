@@ -7,13 +7,13 @@
   <title>发票整理器 V1.1.3 · 操作手册</title>
   <style>
     :root {
-      --page: #fafcfb; --ink: #1f2c29; --muted: #52645d; --line: #c8d8d1;
-      --accent: #146757; --soft: #e8f3ee; --notice: #fff3df; --notice-ink: #5b4119;
+      --page: #fbfcff; --ink: #172440; --muted: #4a5874; --line: #d8dfeb;
+      --accent: #234ebc; --soft: #eef2fc; --notice: #fff2e9; --notice-ink: #693d24;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --page: #182320; --ink: #eff6f1; --muted: #b9c9c1; --line: #425951;
-        --accent: #a5e0c9; --soft: #243b33; --notice: #3e3324; --notice-ink: #f4dbab;
+        --page: #151c28; --ink: #eff4ff; --muted: #bac6df; --line: #3b4962;
+        --accent: #adc5ff; --soft: #202e49; --notice: #372b25; --notice-ink: #ffd6bc;
       }
     }
     * { box-sizing: border-box; }
@@ -22,15 +22,20 @@
       font: 16px/1.75 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
       overflow-wrap: anywhere;
     }
-    .inner, main { width: min(100% - 40px, 960px); margin-inline: auto; }
-    header { background: var(--soft); border-bottom: 1px solid var(--line); padding: 42px 0 26px; }
+    .inner, .manual { width: min(100% - 56px, 1080px); margin-inline: auto; }
+    header { border-top: 5px solid var(--accent); border-bottom: 1px solid var(--line); padding: 42px 0 29px; }
     .eyebrow { color: var(--accent); font-size: 14px; font-weight: 700; margin: 0 0 5px; }
     h1 { margin: 0; font-size: 38px; line-height: 1.25; }
     .lead { margin: 12px 0 0; color: var(--muted); }
-    nav { display: flex; flex-wrap: wrap; gap: 7px 22px; margin-top: 22px; }
+    .manual { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 37px; align-items: start; }
+    nav { position: sticky; top: 16px; padding: 26px 16px 23px 0; border-right: 1px solid var(--line); }
+    nav strong { display: block; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    nav a { display: block; padding: 5px 0; text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    nav span { display: inline-block; width: 2.1em; font-size: 12px; letter-spacing: 0; color: var(--muted); }
     a { color: var(--accent); text-underline-offset: 3px; }
     a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-    section { padding: 28px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 12px; }
+    section { padding: 27px 0 30px; border-bottom: 1px solid var(--line); scroll-margin-top: 12px; }
     h2 { font-size: 24px; margin: 0 0 12px; line-height: 1.4; }
     h3 { font-size: 17px; margin: 22px 0 4px; }
     p { margin: 8px 0 12px; }
@@ -38,6 +43,14 @@
     li + li { margin-top: 7px; }
     figure { margin: 20px 0 4px; }
     figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+    .decision, .association { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .decision figure, .association figure { margin-top: 12px; }
+    .step-list { counter-reset: stage; list-style: none; padding: 0; }
+    .step-list li { position: relative; padding-left: 38px; margin: 12px 0; }
+    .step-list li::before {
+      counter-increment: stage; content: counter(stage, decimal-leading-zero);
+      position: absolute; left: 0; top: 0; color: var(--accent); font-weight: 700;
+    }
     figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
     .callout { background: var(--soft); border-left: 3px solid var(--accent); padding: 10px 14px; }
     .warning { background: var(--notice); color: var(--notice-ink); border-left-color: #c38e44; }
@@ -49,15 +62,22 @@
     summary { cursor: pointer; font-weight: 600; }
     code { background: var(--soft); padding: 2px 5px; border-radius: 3px; font-size: .93em; }
     footer { padding: 22px 0 38px; color: var(--muted); font-size: 14px; }
-    @media (max-width: 540px) {
-      .inner, main { width: calc(100% - 28px); }
+    @media (max-width: 760px) {
+      .inner, .manual { width: calc(100% - 32px); }
+      .manual { display: block; }
+      nav { position: static; display: flex; flex-wrap: wrap; gap: 3px 17px; padding: 12px 0; border-right: 0; border-bottom: 1px solid var(--line); }
+      nav strong, nav span { display: none; }
       header { padding-top: 27px; }
       h1 { font-size: 29px; }
       h2 { font-size: 21px; }
     }
+    @media (max-width: 570px) {
+      .decision, .association { grid-template-columns: 1fr; gap: 6px; }
+    }
     @media print {
       :root { color-scheme: light; --page: #fff; --ink: #000; --muted: #333; }
       nav { display: none; }
+      .manual { display: block; }
       figure { break-inside: avoid; }
     }
   </style>
@@ -66,55 +86,66 @@
   <header>
     <div class="inner">
       <p class="eyebrow">发票整理器 · V1.1.3</p>
-      <h1>操作手册</h1>
-      <p class="lead">从导入和核对发票，到生成报销表与备份数据。</p>
-      <nav aria-label="手册目录">
-        <a href="#start">快速上手</a>
-        <a href="#duplicates">查重与核对</a>
-        <a href="#people">人员归属</a>
-        <a href="#export">生成与导出</a>
-        <a href="#backup">备份与迁移</a>
-        <a href="#faq">常见问题</a>
-      </nav>
+      <h1>发票整理器操作手册</h1>
+      <p class="lead">导入发票、核对金额、分到人，再生成报销表。</p>
     </div>
   </header>
+  <div class="manual">
+  <nav aria-label="手册目录">
+    <strong>手册目录</strong>
+    <a href="#start"><span>01</span>快速上手</a>
+    <a href="#duplicates"><span>02</span>查重与核对</a>
+    <a href="#people"><span>03</span>人员归属</a>
+    <a href="#export"><span>04</span>生成与导出</a>
+    <a href="#backup"><span>05</span>备份与迁移</a>
+    <a href="#faq"><span>06</span>常见问题</a>
+  </nav>
   <main>
     <section id="start">
       <p class="eyebrow">01</p>
       <h2>快速上手</h2>
-      <ol>
+      <ol class="step-list">
         <li><strong>解压并打开。</strong> 完整解压 Windows 压缩包，双击 <code>发票整理器.exe</code>。首次打开没有发票或人员记录，无需联网。</li>
         <li><strong>导入发票。</strong> 在「发票管理」点击「导入发票」，可一次选择多个 PDF 或图片；合并 PDF 按张识别。</li>
         <li><strong>核对和导出。</strong> 核对票号、日期、开票方和价税合计，绑定人员后勾选要处理的发票。</li>
       </ol>
       <figure>
-        <img src="docs/media/invoices.png" width="1420" height="465" alt="发票管理界面：上方按状态切换，操作按钮用于导入、绑定与导出">
-        <figcaption>发票管理首页默认显示未报销发票。图中都是虚构演示数据。</figcaption>
+        <img src="docs/media/guide-invoice-list.png" alt="发票管理界面：蓝色框标出导入发票按钮">
+        <figcaption>在「发票管理」点蓝框标出的「导入发票」。图中均为虚构演示数据。</figcaption>
       </figure>
     </section>
     <section id="duplicates">
       <p class="eyebrow">02</p>
       <h2>导入查重与识别核对</h2>
       <p>程序同时比对已有记录和同批文件。找不到可确认的票号时，也会按原件内容与发票在文件中的位置检查重复。</p>
-      <figure>
-        <img src="docs/media/duplicates.png" width="325" height="128" alt="查重弹窗包含仅导入未重复、全部导入和取消导入三个选项">
-      </figure>
-      <dl>
-        <dt>仅导入未重复</dt><dd>跳过重复项，只保存新的发票。</dd>
-        <dt>全部导入</dt><dd>正常记录与重复件分开保存。重复件出现在顶部「重复发票」，不参与报销。</dd>
-        <dt>取消导入</dt><dd>不写入这一次选中的记录。</dd>
-      </dl>
+      <div class="decision">
+        <figure>
+          <img src="docs/media/guide-duplicate-choice.png" width="380" alt="查重弹窗包含仅导入未重复、全部导入和取消导入三个选项">
+          <figcaption>选择导入方式后，程序才会写入本批记录。</figcaption>
+        </figure>
+        <dl>
+          <dt>仅导入未重复</dt><dd>跳过重复项，只保存新发票。</dd>
+          <dt>全部导入</dt><dd>把重复件单独存入「重复发票」，不参与报销。</dd>
+          <dt>取消导入</dt><dd>不写入这一次选中的记录。</dd>
+        </dl>
+      </div>
       <p>在「重复发票」页可以删除重复件，或通过「分配给人员」更改未报销原票的归属。分配不新增第二张票；已导出、已报销的原票不能通过重复件改归属。</p>
       <p class="callout warning">扫描件可能识别不全。可用「待核对」找到异常发票，双击该行修正。原件移走后，可勾选该票点「重新定位」。</p>
     </section>
     <section id="people">
       <p class="eyebrow">03</p>
       <h2>绑定或更换人员</h2>
-      <ul>
-        <li>在「人员管理」可直接新增，也可下载导入模板，把学号、银行卡号按文本填写后批量导入。</li>
-        <li>导入发票后，可以从人员库选择，也可手动录入。竞赛栏目选填。</li>
-        <li>当时不确定归属，可以先关闭关联窗口。之后勾选对应发票，再点「绑定／更换人员」。</li>
-      </ul>
+      <div class="association">
+        <figure>
+          <img src="docs/media/guide-assign-person.png" alt="绑定人员窗口：选择人员后自动带出银行卡号与工作室">
+          <figcaption>选择人员后，银行卡号和工作室会自动带出。</figcaption>
+        </figure>
+        <ul>
+          <li>在「人员管理」可直接新增，也可下载导入模板，把学号、银行卡号按文本填写后批量导入。</li>
+          <li>导入后可从人员库选择或手动录入。竞赛栏目选填。</li>
+          <li>暂不确定归属时，可关闭关联窗口。之后勾选发票，再点「绑定／更换人员」。</li>
+        </ul>
+      </div>
     </section>
     <section id="export">
       <p class="eyebrow">04</p>
@@ -124,6 +155,10 @@
         <dt>批量导出报销表</dt><dd>只导出勾选项，不改变报销状态。默认使用内置空白模板，可在设置中换成同列结构的模板。</dd>
       </dl>
       <p>导出项目名会去掉发票上的星号分类。例如 <code>*计算机配套产品*3D打印机线材</code> 导出为「3D打印机线材」。</p>
+      <figure>
+        <img src="docs/media/guide-export-result.png" width="960" height="329" alt="软件导出的演示报销单：项目、票号、金额和总计">
+        <figcaption>按实际导出的表格节选展示，完整 Excel 还包含其他报销字段。</figcaption>
+      </figure>
       <p>实际报销完成后，到「已导出」勾选相应票据，点「标记已报销」。历史页面默认按批次折叠；可点批次标题展开。需要已生成的原表时，可选中一张票后点「取回报销单」。</p>
       <p class="callout">删除已导出或已报销记录需确认两次。列表不再显示该票，但查重凭据和软件保存的报销单副本仍保留。</p>
     </section>
@@ -150,6 +185,7 @@
       </details>
     </section>
   </main>
+  </div>
   <footer class="inner">发票整理器 V1.1.3 · <a href="#top">返回目录</a></footer>
 </body>
 </html>

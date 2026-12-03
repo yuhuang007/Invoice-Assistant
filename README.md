@@ -1,24 +1,30 @@
-# 发票整理器
+<div align="center">
 
-[![发票整理器 V1.1.3 实机界面：顶部按报销状态筛选，下方集中核对发票](docs/media/readme-cover.png)](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.3)
+# 发票整理器 · V1.1.3
 
-**[下载 Windows 免安装版](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.3/Invoice-Assistant-V1.1.3-Windows-x64.zip)** · [下载图文手册](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.3/Invoice-Assistant-V1.1.3-Guide-zh-CN.html) · [版本发布页](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.3)
+**给工作室用的离线发票整理工具。**
 
-Windows 64 位 · 无需安装或登录 · 首次启动没有业务记录
+**[下载 Windows 免安装版](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.3/Invoice-Assistant-V1.1.3-Windows-x64.zip)**　·　[图文操作手册](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.3/Invoice-Assistant-V1.1.3-Illustrated-Guide-zh-CN.html)　·　[版本发布页](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.3)
 
-## 从发票到报销表
+![发票管理界面：核对开票方、票号、金额与报销状态](docs/media/showcase-v113.png)
 
-1. **导入。** 一次选择多份 PDF 或图片；同一个 PDF 中的多张发票也能分别识别。
-2. **核对。** 查看开票方、票号和价税合计，双击可修正。可以先导入，之后再给发票绑定或更换人员。
-3. **导出。** 勾选发票生成报销单，或批量导出 Excel。已导出、已报销的票按批次折叠，首页只留未报销。
+<sub>Windows 64 位 · 无需安装或登录 · 图中为虚构数据，下载包不预置记录</sub>
 
-![真实查重弹窗：仅导入未重复、全部导入、取消导入](docs/media/readme-duplicates.png)
+</div>
 
-查重同时比对已有记录和本批文件。选「全部导入」时，重复件单独留待处理，不会多出一条待报销记录。
+## 导入与查重
 
-## 第一次打开
+一次选中多份 PDF 或图片，合并 PDF 也能按张识别。遇到重复发票时，可以只导入新票、把重复件单独留下，或取消本次导入。
 
-把下载的压缩包**完整解压**，双击 `发票整理器.exe`。发票和记录保存在本机；图里都是虚构演示数据，程序不会自带。换电脑前请备份实际使用的数据目录。
+<p align="center"><img src="docs/media/guide-duplicate-choice.png" width="430" alt="实际查重窗口：仅导入未重复、全部导入或取消导入"></p>
+
+## 绑到人，导成表
+
+导入后随时绑定或更换人员，双击可修正识别结果。报销表自动去掉票面项目名的 `*分类*` 前缀；已导出、已报销的记录按批次折叠。
+
+![由软件导出的 Excel 节选，展示项目、票号、金额和汇总](docs/media/guide-export-result.png)
+
+**开始使用：**完整解压下载包，双击 `发票整理器.exe`。发票、人员和报销记录都保存在本机。
 
 <details>
 <summary>从源码运行</summary>
