@@ -1,0 +1,16 @@
+dist/
+build/invoice_tool/
+.venv/
+__pycache__/
+*.pyc
+data/
+*.db
+out_*.xlsx
+config.json
+导出/
+*.db-shm
+*.db-wal
+*.db-journal
+*.xlsx
+*.pdf
+!samples/*.pdf
