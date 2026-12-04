@@ -524,6 +524,11 @@ class InvoicesTab(QWidget):
         btn_export.clicked.connect(self._bulk_export)
         btn_del = QPushButton("删除勾选项")
         btn_del.clicked.connect(self._delete_checked)
+        for button, role in (
+            (btn_import, "primary"), (btn_rebind, "primary"), (btn_gen, "success"),
+            (btn_export, "success"), (btn_del, "danger"),
+        ):
+            button.setProperty("actionRole", role)
         for b in (btn_import, btn_rebind, btn_batch, btn_gen, btn_export, btn_del):
             actions.addWidget(b)
         self._home_actions = (btn_import, btn_batch, btn_gen)
@@ -629,6 +634,7 @@ class InvoicesTab(QWidget):
             button.clicked.connect(slot)
             ops.addWidget(button)
             if slot == self._mark_paid:
+                button.setProperty("actionRole", "success")
                 self.btn_mark_paid = button
             if slot == self._retrieve_reimbursement:
                 self.btn_retrieve = button
@@ -669,11 +675,12 @@ class InvoicesTab(QWidget):
         return inv["report_at"] or "", inv["report_id"] or 0
 
     def _toggle_history_batch(self, key):
+        checked = set(self._checked_ids())
         if key in self._expanded_batches:
             self._expanded_batches.remove(key)
         else:
             self._expanded_batches.add(key)
-        self.refresh()
+        self.refresh(checked_ids=checked)
 
     def _history_groups(self, invoices):
         groups = {}
@@ -691,7 +698,7 @@ class InvoicesTab(QWidget):
     def _batch_key(self, invoice):
         return invoice["batch_id"] if self._status == STATUS_UNPAID else self._history_key(invoice)
 
-    def refresh(self):
+    def refresh(self, *, checked_ids=()):
         date_from = ""
         date_to = ""
         if self.chk_date.isChecked():
@@ -747,7 +754,7 @@ class InvoicesTab(QWidget):
             self._rows.append(inv)
             cb = QTableWidgetItem()
             cb.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            cb.setCheckState(Qt.Unchecked)
+            cb.setCheckState(Qt.Checked if inv["id"] in checked_ids else Qt.Unchecked)
             self.table.setItem(r, 0, cb)
             cat = inv.get("category_name") or ""
             status, batch = inv["status"], inv.get("batch_label") or ""
@@ -850,6 +857,10 @@ class InvoicesTab(QWidget):
             QMessageBox.information(self, "提示", "请先勾选至少一行，再按批次全选")
             return
         bids = {self._batch_key(inv) for inv in self._rows if inv["id"] in checked}
+        bids.discard(None)
+        if not bids:
+            QMessageBox.information(self, "提示", "勾选的发票没有批次。请先合并为报销批次。")
+            return
         for r, inv in self._table_invoices.items():
             if self._batch_key(inv) in bids:
                 it = self.table.item(r, 0)

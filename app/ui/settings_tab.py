@@ -2,15 +2,19 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+from collections import Counter
 from dataclasses import replace
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QDateEdit,
+    QDialog,
+    QDialogButtonBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -23,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from .. import paths
 from ..config import Config, save_config
+from ..db import STATUS_UNPAID, STATUS_EXPORTED, STATUS_PAID
 from .logo_footer import install_logo_overlay
 from .chinese import error_text
 
@@ -69,6 +74,7 @@ class SettingsTab(QWidget):
 
         self.lbl_data = QLabel(_rel(config.resolved_data_dir()))
         b3 = QPushButton("迁移数据目录…")
+        b3.setProperty("actionRole", "primary")
         b3.clicked.connect(self._migrate_data)
         row3 = QHBoxLayout()
         row3.addWidget(self.lbl_data, 1)
@@ -80,10 +86,16 @@ class SettingsTab(QWidget):
         archive_row = QHBoxLayout()
         archive_row.addWidget(self.chk_archive)
         cleanup = QPushButton("清理未使用的归档")
+        cleanup.setProperty("actionRole", "danger")
         cleanup.clicked.connect(self._cleanup_originals)
         archive_row.addWidget(cleanup)
         archive_row.addStretch()
         form.addRow("", archive_row)
+
+        clear_records = QPushButton("清空发票记录…")
+        clear_records.setProperty("actionRole", "danger")
+        clear_records.clicked.connect(self._clear_invoice_records)
+        form.addRow("发票记录", clear_records)
 
         root.addLayout(form)
         about = QLabel(
@@ -204,3 +216,84 @@ class SettingsTab(QWidget):
                 QMessageBox.information(self, "归档清理", f"已清理 {removed} 份归档副本。")
         except OSError as exc:
             QMessageBox.warning(self, "清理失败", error_text(exc, "无法清理归档副本。"))
+
+    def _clear_invoice_records(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("清空发票记录")
+        form = QFormLayout(dialog)
+        today = QDate.currentDate()
+        start, end = QDateEdit(today, dialog), QDateEdit(today, dialog)
+        for field in (start, end):
+            field.setCalendarPopup(True)
+            field.setDisplayFormat("yyyy-MM-dd")
+        form.addRow("导入起始日期", start)
+        form.addRow("导入结束日期", end)
+        choices = QHBoxLayout()
+        statuses = {}
+        for status in (STATUS_UNPAID, STATUS_EXPORTED, STATUS_PAID):
+            check = QCheckBox(status, dialog)
+            check.setChecked(status == STATUS_UNPAID)
+            choices.addWidget(check)
+            statuses[status] = check
+        duplicates = QCheckBox("重复件", dialog)
+        duplicates.setChecked(True)
+        choices.addWidget(duplicates)
+        form.addRow("清空类型", choices)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, dialog)
+        buttons.button(QDialogButtonBox.Ok).setText("查看待清空数量")
+        buttons.button(QDialogButtonBox.Ok).setProperty("actionRole", "primary")
+        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        def update_preview_button():
+            buttons.button(QDialogButtonBox.Ok).setEnabled(
+                duplicates.isChecked() or any(check.isChecked() for check in statuses.values())
+            )
+        for check in (*statuses.values(), duplicates):
+            check.toggled.connect(update_preview_button)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+
+        while dialog.exec():
+            try:
+                preview = self.db.preview_invoice_cleanup(
+                    start.date().toPython(), end.date().toPython(),
+                    statuses=(status for status, check in statuses.items() if check.isChecked()),
+                    include_duplicates=duplicates.isChecked(),
+                )
+            except (ValueError, sqlite3.Error) as exc:
+                QMessageBox.warning(self, "无法预览", error_text(exc, "无法读取待清空记录，请稍后重试。"))
+                continue
+            if not (preview.invoices or preview.duplicates):
+                QMessageBox.information(self, "没有可清空的记录", "所选范围内没有符合条件的发票记录。")
+                continue
+            counts = Counter(status for _, status, deleted in preview.invoices if not deleted)
+            hidden = sum(bool(deleted) for _, _, deleted in preview.invoices)
+            summary = [f"{status}：{counts[status]} 张" for status in preview.statuses]
+            if preview.include_duplicates:
+                summary.append(f"重复件：{len(preview.duplicates)} 份")
+            if hidden:
+                summary.append(f"已隐藏的查重记录：{hidden} 条")
+            if QMessageBox.question(
+                self, "确认清空发票记录",
+                f"导入日期：{preview.start:%Y-%m-%d} 至 {preview.end:%Y-%m-%d}（含起止日）\n"
+                + "\n".join(summary)
+                + "\n\n将永久删除上述记录及其查重凭据，原件、归档和已导出的文件不受影响。继续？",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+            ) != QMessageBox.Yes:
+                return
+            if any(status != STATUS_UNPAID or deleted for _, status, deleted in preview.invoices):
+                if QMessageBox.question(
+                    self, "再次确认清空",
+                    "此次包含历史或隐藏记录。清空后，同一张票可重新导入；请确认不会让已报销的发票重复报销。继续？",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+                ) != QMessageBox.Yes:
+                    return
+            try:
+                self.db.clear_invoice_records(preview)
+            except (ValueError, sqlite3.Error) as exc:
+                QMessageBox.warning(self, "清空未完成", error_text(exc, "未能清空发票记录，数据未改动。"))
+                continue
+            QMessageBox.information(
+                self, "清空完成", f"已清空 {len(preview.invoices)} 条发票记录和 {len(preview.duplicates)} 份重复件。",
+            )
+            return

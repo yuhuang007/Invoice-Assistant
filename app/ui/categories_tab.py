@@ -30,14 +30,16 @@ class CategoriesTab(QWidget):
         self.ed_search.textChanged.connect(self.refresh)
         top.addWidget(self.ed_search)
         top.addStretch()
-        for text, slot in (
-            ("新增", self._add),
-            ("编辑勾选项", self._edit),
-            ("删除勾选项", self._del),
-            ("全选", self._check_all),
-            ("清空勾选", self._uncheck_all),
+        for text, slot, role in (
+            ("新增", self._add, "primary"),
+            ("编辑勾选项", self._edit, None),
+            ("删除勾选项", self._del, "danger"),
+            ("全选", self._check_all, None),
+            ("清空勾选", self._uncheck_all, None),
         ):
             b = QPushButton(text)
+            if role:
+                b.setProperty("actionRole", role)
             b.clicked.connect(slot)
             top.addWidget(b)
         root.addLayout(top)

@@ -1,14 +1,14 @@
 <div align="center">
 
-# 发票整理器 · V1.1.3
+# 发票整理器 · V1.1.4
 
 **给工作室用的离线发票整理工具。**
 
-**[下载 Windows 免安装版](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.3/Invoice-Assistant-V1.1.3-Windows-x64.zip)**　·　[图文操作手册](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.3/Invoice-Assistant-V1.1.3-Illustrated-Guide-zh-CN.html)　·　[版本发布页](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.3)
+**[下载 Windows 免安装版](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.4/Invoice-Assistant-V1.1.4-Windows-x64.zip)**　·　[图文操作手册](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.4/Invoice-Assistant-V1.1.4-Illustrated-Guide-zh-CN.html)　·　[版本发布页](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.4)
 
-![发票管理界面：核对开票方、票号、金额与报销状态](docs/media/showcase-v113.png)
+![发票管理界面：核对开票方、票号、金额与报销状态](docs/media/showcase-v114.png)
 
-<sub>Windows 64 位 · 无需安装或登录 · 图中为虚构数据，下载包不预置记录</sub>
+<sub>Windows 64 位 · 无需安装或登录 · 界面示意使用虚构数据，下载包不预置记录</sub>
 
 </div>
 
@@ -25,6 +25,8 @@
 ![由软件导出的 Excel 节选，展示项目、票号、金额和汇总](docs/media/guide-export-result.png)
 
 **开始使用：**完整解压下载包，双击 `发票整理器.exe`。发票、人员和报销记录都保存在本机。
+
+**V1.1.4：**可按导入日期预览并清空指定记录；展开其他历史批次会保留当前可见的勾选，按批次全选不会误选没有批次的发票。人员批量导入可以中途取消。
 
 <details>
 <summary>从源码运行</summary>

@@ -43,17 +43,19 @@ class PersonsTab(QWidget):
         self.ed_search.setMaximumWidth(260)
         self.ed_search.textChanged.connect(self.refresh)
         top.addWidget(self.ed_search)
-        for text, slot in (
-            ("新增", self._add),
-            ("编辑勾选项", self._edit),
-            ("删除勾选项", self._del),
-            ("全选", self._check_all),
-            ("清空勾选", self._uncheck_all),
-            ("下载导入模板", self._download_template),
-            ("批量导入", self._import),
-            ("导出人员表", self._export),
+        for text, slot, role in (
+            ("新增", self._add, "primary"),
+            ("编辑勾选项", self._edit, None),
+            ("删除勾选项", self._del, "danger"),
+            ("全选", self._check_all, None),
+            ("清空勾选", self._uncheck_all, None),
+            ("下载导入模板", self._download_template, None),
+            ("批量导入", self._import, "primary"),
+            ("导出人员表", self._export, "success"),
         ):
             b = QPushButton(text)
+            if role:
+                b.setProperty("actionRole", role)
             b.clicked.connect(slot)
             top.addWidget(b)
         root.addLayout(top)
@@ -199,9 +201,13 @@ class PersonsTab(QWidget):
         dlg = ProgressDialog("批量导入人员", len(rows), self)
         dlg.show()
         ok, skip = 0, 0
+        cancelled = False
         for i, row in enumerate(rows, 1):
             dlg.update_progress(i, len(rows), f"正在导入：{row['name']}")
             QApplication.processEvents()
+            if dlg.wasCanceled():
+                cancelled = True
+                break
             try:
                 self.db.add_person(
                     row["name"], row["student_no"], row["bank_card"], row["studio"]
@@ -211,7 +217,11 @@ class PersonsTab(QWidget):
                 skip += 1
         dlg.finish()
         self.refresh()
-        QMessageBox.information(self, "导入完成", f"成功导入 {ok} 人，跳过重复/无效 {skip} 人")
+        title = "导入已取消" if cancelled else "导入完成"
+        summary = f"成功导入 {ok} 人，跳过重复/无效 {skip} 人"
+        if cancelled:
+            summary += f"，剩余 {len(rows) - ok - skip} 人未处理"
+        QMessageBox.information(self, title, summary)
 
     def _export(self):
         path, _ = QFileDialog.getSaveFileName(

@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Iterable
 
@@ -13,6 +14,16 @@ from .parse_invoice import normalize_invoice_number
 STATUS_UNPAID = "未报销"
 STATUS_EXPORTED = "已导出"
 STATUS_PAID = "已报销"
+
+
+@dataclass(frozen=True)
+class InvoiceCleanupPreview:
+    start: date
+    end: date
+    statuses: tuple[str, ...]
+    include_duplicates: bool
+    invoices: tuple[tuple[int, str, str], ...]
+    duplicates: tuple[int, ...]
 
 
 class ImportPreviewChanged(Exception):
@@ -479,6 +490,47 @@ class Database:
                 (_now(), *ids, STATUS_UNPAID),
             )
             self.conn.execute(f"DELETE FROM invoices WHERE id IN ({marks}) AND status=?", (*ids, STATUS_UNPAID))
+
+    def preview_invoice_cleanup(
+        self, start: date, end: date, *, statuses: Iterable[str] = (STATUS_UNPAID,),
+        include_duplicates: bool = True,
+    ) -> InvoiceCleanupPreview:
+        if start > end or end == date.max:
+            raise ValueError("请选择有效的导入日期范围，起始日期不能晚于结束日期。")
+        bounds = (start.isoformat(), (end + timedelta(days=1)).isoformat())
+        requested = set(statuses)
+        allowed = (STATUS_UNPAID, STATUS_EXPORTED, STATUS_PAID)
+        if requested.difference(allowed) or not (requested or include_duplicates):
+            raise ValueError("请至少选择一种有效的记录类型。")
+        selected = tuple(status for status in allowed if status in requested)
+        invoices = ()
+        if selected:
+            marks = ",".join("?" for _ in selected)
+            invoices = tuple(tuple(row) for row in self.conn.execute(
+                "SELECT id, status, deleted_at FROM invoices WHERE created_at>=? AND created_at<? "
+                f"AND status IN ({marks}) AND (status<>? OR deleted_at='') ORDER BY id",
+                (*bounds, *selected, STATUS_UNPAID),
+            ))
+        duplicates = tuple(
+            row[0] for row in self.conn.execute(
+                "SELECT id FROM duplicate_imports WHERE created_at>=? AND created_at<? ORDER BY id", bounds,
+            )
+        ) if include_duplicates else ()
+        return InvoiceCleanupPreview(start, end, selected, include_duplicates, invoices, duplicates)
+
+    def clear_invoice_records(self, preview: InvoiceCleanupPreview):
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
+            current = self.preview_invoice_cleanup(
+                preview.start, preview.end, statuses=preview.statuses, include_duplicates=preview.include_duplicates,
+            )
+            if current != preview:
+                raise ValueError("待清空的记录已变化，请重新查看数量后确认。")
+            ids = [(iid,) for iid, _, _ in current.invoices]
+            # Remove the links before deleting invoices, but retain the saved report itself.
+            self.conn.executemany("DELETE FROM reimbursement_items WHERE invoice_id=?", ids)
+            self.conn.executemany("DELETE FROM invoices WHERE id=?", ids)
+            self.conn.executemany("DELETE FROM duplicate_imports WHERE id=?", [(iid,) for iid in current.duplicates])
 
     def unused_originals(self) -> list[Path]:
         folder = self.db_path.parent / "originals"

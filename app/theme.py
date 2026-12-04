@@ -49,6 +49,16 @@ QPushButton {
 }
 QPushButton:hover { background: #EEF2F7; }
 QPushButton:pressed { background: #DDE5EE; }
+QPushButton[actionRole="primary"]:enabled { color: #FFFFFF; background: #245DAD; border-color: #245DAD; }
+QPushButton[actionRole="primary"]:enabled:hover { background: #1D519A; }
+QPushButton[actionRole="primary"]:enabled:pressed { background: #184581; }
+QPushButton[actionRole="success"]:enabled { color: #FFFFFF; background: #217052; border-color: #217052; }
+QPushButton[actionRole="success"]:enabled:hover { background: #195E44; }
+QPushButton[actionRole="success"]:enabled:pressed { background: #144B37; }
+QPushButton[actionRole="danger"]:enabled { color: #912D34; background: #FFF2F2; border-color: #E8B3B6; }
+QPushButton[actionRole="danger"]:enabled:hover { background: #FBE0E1; }
+QPushButton[actionRole="danger"]:enabled:pressed { background: #F4C9CC; }
+QPushButton[actionRole]:focus { border-color: #263849; }
 QPushButton:disabled { color: #95A5A6; background: #F0F0F0; }
 QLabel { color: #1C2833; background: transparent; }
 QTabWidget::pane { border: 1px solid #C5CBD3; background: #F5F6F8; }
