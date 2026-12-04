@@ -26,7 +26,12 @@
 
 **开始使用：**完整解压下载包，双击 `发票整理器.exe`。发票、人员和报销记录都保存在本机。
 
-**V1.1.4：**可按导入日期预览并清空指定记录；展开其他历史批次会保留当前可见的勾选，按批次全选不会误选没有批次的发票。人员批量导入可以中途取消。
+## 版本记录
+
+- **[V1.1.4](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.4)**：新增按导入日期预览和清空记录，修复历史批次勾选及人员导入取消。
+- **[V1.1.3](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.3)**：首次公开发布，包含离线识别、重复件处理和报销导出。
+
+[查看完整开发记录](CHANGELOG.md)
 
 <details>
 <summary>从源码运行</summary>
