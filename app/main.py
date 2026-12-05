@@ -10,7 +10,7 @@ def main() -> int:
 
     from .config import load_config
     from .db import Database
-    from .paths import logo_ico_path, logo_path
+    from .paths import logo_ico_path, logo_path, startup_animation_path
     from .theme import apply_theme
     from .ui.main_window import MainWindow
     from .ui.chinese import install_chinese
@@ -19,9 +19,9 @@ def main() -> int:
     install_chinese(app)
     app.setApplicationName("发票整理器")
     apply_theme(app)
-    logo = logo_path()
+    logo = logo_ico_path()
     if not logo.exists():
-        logo = logo_ico_path()
+        logo = logo_path()
     if logo.exists():
         app.setWindowIcon(QIcon(str(logo)))
     cfg = load_config()
@@ -32,8 +32,20 @@ def main() -> int:
         QMessageBox.critical(None, "启动失败", "无法打开本地数据库。请检查数据目录是否可访问。")
         return 1
     win = MainWindow(db, cfg)
-    win.show()
+    intro = None
+    asset = startup_animation_path()
+    if asset.is_file() and "--no-startup-animation" not in sys.argv:
+        try:
+            from .ui.startup import present_window
+        except ImportError:
+            win.show()
+        else:
+            intro = present_window(win, asset)
+    else:
+        win.show()
     code = app.exec()
+    if intro is not None:
+        intro.dismiss(show_main=False)
     db.close()
     return code
 

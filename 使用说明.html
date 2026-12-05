@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>发票整理器 V1.1.4 · 操作手册</title>
+  <title>发票整理器 V1.1.5 · 操作手册</title>
   <style>
     :root {
       --page: #fbfcff; --ink: #172440; --muted: #4a5874; --line: #d8dfeb;
@@ -85,7 +85,7 @@
 <body id="top">
   <header>
     <div class="inner">
-      <p class="eyebrow">发票整理器 · V1.1.4</p>
+      <p class="eyebrow">发票整理器 · V1.1.5</p>
       <h1>发票整理器操作手册</h1>
       <p class="lead">导入发票、核对金额、分到人，再生成报销表。</p>
     </div>
@@ -98,7 +98,8 @@
     <a href="#people"><span>03</span>人员归属</a>
     <a href="#export"><span>04</span>生成与导出</a>
     <a href="#backup"><span>05</span>备份与迁移</a>
-    <a href="#faq"><span>06</span>常见问题</a>
+    <a href="#appearance"><span>06</span>主题与搜索</a>
+    <a href="#faq"><span>07</span>常见问题</a>
   </nav>
   <main>
     <section id="start">
@@ -110,8 +111,8 @@
         <li><strong>核对和导出。</strong> 核对票号、日期、开票方和价税合计，绑定人员后勾选要处理的发票。</li>
       </ol>
       <figure>
-        <img src="docs/media/guide-invoice-list.png" alt="发票管理界面：蓝色框标出导入发票按钮">
-        <figcaption>在「发票管理」点蓝框标出的「导入发票」。图中均为虚构演示数据。</figcaption>
+        <img src="docs/media/showcase-v115.png" alt="发票管理界面：左上方是导入发票按钮，左下方显示已勾选张数">
+        <figcaption>点左上方的「导入发票」。图中均为虚构演示数据。</figcaption>
       </figure>
     </section>
     <section id="duplicates">
@@ -177,8 +178,21 @@
       </figure>
       <p class="callout warning">清空会永久移除选中记录及相应的查重凭据，之后同一张票可以重新导入。操作不会删除原件、归档或已导出的表格；清空历史记录前请备份，并核对是否已经报销。</p>
     </section>
-    <section id="faq">
+    <section id="appearance">
       <p class="eyebrow">06</p>
+      <h2>切换主题与定位搜索</h2>
+      <ul>
+        <li>点击右上角的月亮或太阳图标，即可切换深浅主题。</li>
+        <li>在「发票管理」「人员管理」或「竞赛栏目」按 <kbd>Ctrl</kbd> + <kbd>F</kbd>，光标会跳到当前页的搜索框。</li>
+        <li>发票列表底部会显示已勾选张数。直接在顶部切换页面再返回，仍在当前列表中的记录会保留勾选。导出前请按底部张数再核对一遍。</li>
+      </ul>
+      <figure>
+        <img src="docs/media/guide-appearance-v115.png" alt="深色发票管理界面：右上角是主题切换按钮，底部显示当前勾选数量">
+        <figcaption>深色主题下，搜索框、发票列表和勾选计数的位置不变。</figcaption>
+      </figure>
+    </section>
+    <section id="faq">
+      <p class="eyebrow">07</p>
       <h2>常见问题</h2>
       <details>
         <summary>为什么图片和扫描件较慢？</summary>
@@ -195,6 +209,6 @@
     </section>
   </main>
   </div>
-  <footer class="inner">发票整理器 V1.1.4 · <a href="#top">返回目录</a></footer>
+  <footer class="inner">发票整理器 V1.1.5 · <a href="#top">返回目录</a></footer>
 </body>
 </html>

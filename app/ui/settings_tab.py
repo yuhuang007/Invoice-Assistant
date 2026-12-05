@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QDate, Qt
+from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -44,15 +45,40 @@ def _rel(p: Path) -> str:
     return str(p)
 
 
+def _path_label(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+    label.setWordWrap(True)
+    return label
+
+
+def _settings_section(root, title: str) -> QFormLayout:
+    heading = QLabel(title)
+    font = heading.font()
+    font.setBold(True)
+    heading.setFont(font)
+    root.addWidget(heading)
+    line = QWidget()
+    line.setFixedHeight(1)
+    line.setBackgroundRole(QPalette.Mid)
+    line.setAutoFillBackground(True)
+    root.addWidget(line)
+    form = QFormLayout()
+    form.setHorizontalSpacing(18)
+    form.setVerticalSpacing(8)
+    root.addLayout(form)
+    return form
+
+
 class SettingsTab(QWidget):
     def __init__(self, config: Config, db, parent=None):
         super().__init__(parent)
         self.config = config
         self.db = db
         root = QVBoxLayout(self)
-        form = QFormLayout()
+        form = _settings_section(root, "文件与目录")
 
-        self.lbl_export = QLabel(_rel(config.resolved_export_dir()))
+        self.lbl_export = _path_label(_rel(config.resolved_export_dir()))
         b1 = QPushButton("选择默认导出目录")
         b1.clicked.connect(self._pick_export)
         row1 = QHBoxLayout()
@@ -61,7 +87,7 @@ class SettingsTab(QWidget):
         form.addRow("默认导出目录", row1)
 
         template = config.resolved_template_path()
-        self.lbl_template = QLabel(_rel(template) if config.template_path or template.exists() else "内置空白模板")
+        self.lbl_template = _path_label(_rel(template) if config.template_path or template.exists() else "内置空白模板")
         b2 = QPushButton("选择报销单模板…")
         b2.clicked.connect(self._pick_template)
         b2r = QPushButton("恢复默认模板")
@@ -72,7 +98,7 @@ class SettingsTab(QWidget):
         row2.addWidget(b2r)
         form.addRow("报销单模板（可替换）", row2)
 
-        self.lbl_data = QLabel(_rel(config.resolved_data_dir()))
+        self.lbl_data = _path_label(_rel(config.resolved_data_dir()))
         b3 = QPushButton("迁移数据目录…")
         b3.setProperty("actionRole", "primary")
         b3.clicked.connect(self._migrate_data)
@@ -80,6 +106,9 @@ class SettingsTab(QWidget):
         row3.addWidget(self.lbl_data, 1)
         row3.addWidget(b3)
         form.addRow("数据目录", row3)
+
+        root.addSpacing(8)
+        form = _settings_section(root, "归档与记录")
         self.chk_archive = QCheckBox("归档新导入的发票原件")
         self.chk_archive.setChecked(config.archive_originals)
         self.chk_archive.toggled.connect(self._set_archive)
@@ -88,30 +117,34 @@ class SettingsTab(QWidget):
         cleanup = QPushButton("清理未使用的归档")
         cleanup.setProperty("actionRole", "danger")
         cleanup.clicked.connect(self._cleanup_originals)
-        archive_row.addWidget(cleanup)
         archive_row.addStretch()
-        form.addRow("", archive_row)
+        archive_row.addWidget(cleanup)
+        form.addRow("原件归档", archive_row)
 
         clear_records = QPushButton("清空发票记录…")
         clear_records.setProperty("actionRole", "danger")
         clear_records.clicked.connect(self._clear_invoice_records)
-        form.addRow("发票记录", clear_records)
+        records_row = QHBoxLayout()
+        records_row.addStretch()
+        records_row.addWidget(clear_records)
+        form.addRow("发票记录", records_row)
 
-        root.addLayout(form)
         about = QLabel(
             "发票整理器\n"
             "纯本地离线运行：无登录、无账号、无任何网络请求。\n"
             "所有数据仅保存在本地数据目录，可整目录拷贝迁移。\n"
             f"程序根目录：{_rel(paths.app_root())}"
         )
-        about.setStyleSheet("color: #555; margin-top: 16px;")
+        about.setForegroundRole(QPalette.PlaceholderText)
+        about.setContentsMargins(0, 16, 0, 0)
         root.addWidget(about)
         root.addStretch()
         copyright_lbl = QLabel(
             "此产品为光之国SJU-2023级-S503星球-编号051065的老登，于公元2026年9月12日产出"
         )
         copyright_lbl.setAlignment(Qt.AlignCenter)
-        copyright_lbl.setStyleSheet("color: #888; padding: 8px;")
+        copyright_lbl.setForegroundRole(QPalette.PlaceholderText)
+        copyright_lbl.setContentsMargins(8, 8, 8, 8)
         root.addWidget(copyright_lbl)
         self._logo = install_logo_overlay(self)
 

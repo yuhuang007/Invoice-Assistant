@@ -1,12 +1,12 @@
 <div align="center">
 
-# 发票整理器 · V1.1.4
+# 发票整理器 · V1.1.5
 
 **给工作室用的离线发票整理工具。**
 
-**[下载 Windows 免安装版](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.4/Invoice-Assistant-V1.1.4-Windows-x64.zip)**　·　[图文操作手册](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.4/Invoice-Assistant-V1.1.4-Illustrated-Guide-zh-CN.html)　·　[版本发布页](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.4)
+**[下载 Windows 免安装版](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.5/Invoice-Assistant-V1.1.5-Windows-x64.zip)**　·　[下载图文操作手册](https://github.com/yuhuang007/Invoice-Assistant/releases/download/V1.1.5/Invoice-Assistant-V1.1.5-Illustrated-Guide-zh-CN.html)　·　[版本发布页](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.5)
 
-![发票管理界面：核对开票方、票号、金额与报销状态](docs/media/showcase-v114.png)
+![V1.1.5 浅色发票管理界面：核对开票方、票号、金额和已勾选数量](docs/media/showcase-v115.png)
 
 <sub>Windows 64 位 · 无需安装或登录 · 界面示意使用虚构数据，下载包不预置记录</sub>
 
@@ -26,8 +26,15 @@
 
 **开始使用：**完整解压下载包，双击 `发票整理器.exe`。发票、人员和报销记录都保存在本机。
 
+## 日常整理更顺手
+
+右上角可切换深浅主题。在发票、人员或竞赛栏目页，按 `Ctrl+F` 可直接定位搜索框。发票列表实时显示勾选数量，切到其他页面再回来也会保留仍在列表中的勾选。
+
+![V1.1.5 深色发票管理界面，右上角可切回浅色主题](docs/media/guide-appearance-v115.png)
+
 ## 版本记录
 
+- **[V1.1.5](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.5)**：新增深浅主题、当前页快捷搜索和实时勾选计数，修复切页丢勾选，改善窄窗口下的列表显示。
 - **[V1.1.4](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.4)**：新增按导入日期预览和清空记录，修复历史批次勾选及人员导入取消。
 - **[V1.1.3](https://github.com/yuhuang007/Invoice-Assistant/releases/tag/V1.1.3)**：首次公开发布，包含离线识别、重复件处理和报销导出。
 

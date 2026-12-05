@@ -35,7 +35,10 @@ $dist = @(Get-ChildItem -LiteralPath $release -Directory)
 if ($dist.Count -ne 1) { throw "Expected one application directory under $release." }
 $dist = $dist[0]
 $manual = Get-ChildItem -LiteralPath $root -Filter "*.html" -File
-if ($manual) { $manual | Copy-Item -Destination $dist.FullName }
+if ($manual) {
+    $manual | Copy-Item -Destination $dist.FullName
+    Copy-Item -LiteralPath (Join-Path $root "docs") -Destination $dist.FullName -Recurse
+}
 
 Write-Host ""
 Write-Host ("打包完成：" + $dist.FullName)

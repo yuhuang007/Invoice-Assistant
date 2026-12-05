@@ -1,100 +1,80 @@
-"""全局浅色主题：强制 Fusion + 浅色调色板，避免系统深色主题下文字不可见。"""
+"""Switch colors without rebuilding native desktop control styles."""
 from __future__ import annotations
 
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QPalette, QPen
+from PySide6.QtWidgets import QApplication, QProxyStyle, QPushButton, QStyle
 
-STYLE_SHEET = """
-QMainWindow, QWidget {
-    background: #F5F6F8;
-    color: #1C2833;
-}
-QTableWidget {
-    background: #FFFFFF;
-    alternate-background-color: #F7F8FA;
-    color: #1C2833;
-    gridline-color: #D0D5DB;
-    border: 1px solid #C5CBD3;
-}
-QTableWidget::item {
-    color: #1C2833;
-    padding: 2px 4px;
-}
-QTableWidget::item:selected {
-    background: #D6EAF8;
-    color: #1C2833;
-}
-QHeaderView::section {
-    background: #E8EBF0;
-    color: #1C2833;
-    border: 1px solid #C5CBD3;
-    padding: 4px;
-    font-weight: bold;
-}
-QLineEdit, QComboBox, QDateEdit, QPlainTextEdit {
-    background: #FFFFFF;
-    color: #1C2833;
-    border: 1px solid #C5CBD3;
-    border-radius: 3px;
-    padding: 3px 6px;
-    selection-background-color: #D6EAF8;
-    selection-color: #1C2833;
-}
-QPushButton {
-    background: #FFFFFF;
-    color: #1C2833;
-    border: 1px solid #B7BFC9;
-    border-radius: 4px;
-    padding: 5px 12px;
-}
-QPushButton:hover { background: #EEF2F7; }
-QPushButton:pressed { background: #DDE5EE; }
-QPushButton[actionRole="primary"]:enabled { color: #FFFFFF; background: #245DAD; border-color: #245DAD; }
-QPushButton[actionRole="primary"]:enabled:hover { background: #1D519A; }
-QPushButton[actionRole="primary"]:enabled:pressed { background: #184581; }
-QPushButton[actionRole="success"]:enabled { color: #FFFFFF; background: #217052; border-color: #217052; }
-QPushButton[actionRole="success"]:enabled:hover { background: #195E44; }
-QPushButton[actionRole="success"]:enabled:pressed { background: #144B37; }
-QPushButton[actionRole="danger"]:enabled { color: #912D34; background: #FFF2F2; border-color: #E8B3B6; }
-QPushButton[actionRole="danger"]:enabled:hover { background: #FBE0E1; }
-QPushButton[actionRole="danger"]:enabled:pressed { background: #F4C9CC; }
-QPushButton[actionRole]:focus { border-color: #263849; }
-QPushButton:disabled { color: #95A5A6; background: #F0F0F0; }
-QLabel { color: #1C2833; background: transparent; }
-QTabWidget::pane { border: 1px solid #C5CBD3; background: #F5F6F8; }
-QTabBar::tab {
-    background: #E8EBF0;
-    color: #1C2833;
-    padding: 8px 18px;
-    border: 1px solid #C5CBD3;
-    border-bottom: none;
-}
-QTabBar::tab:selected { background: #FFFFFF; font-weight: bold; }
-QScrollBar:vertical { width: 10px; background: #F0F0F0; }
-QScrollBar::handle:vertical { background: #C5CBD3; border-radius: 4px; min-height: 24px; }
-QMessageBox { background: #F5F6F8; color: #1C2833; }
-QToolTip {
-    background: #FFFFFF;
-    color: #1C2833;
-    border: 1px solid #B7BFC9;
-}
-"""
+from .ui.glass_buttons import GlassButtons
 
 
-def apply_theme(app: QApplication) -> None:
-    app.setStyle("Fusion")
-    pal = QPalette()
-    pal.setColor(QPalette.Window, QColor("#F5F6F8"))
-    pal.setColor(QPalette.WindowText, QColor("#1C2833"))
-    pal.setColor(QPalette.Base, QColor("#FFFFFF"))
-    pal.setColor(QPalette.AlternateBase, QColor("#F7F8FA"))
-    pal.setColor(QPalette.Text, QColor("#1C2833"))
-    pal.setColor(QPalette.Button, QColor("#FFFFFF"))
-    pal.setColor(QPalette.ButtonText, QColor("#1C2833"))
-    pal.setColor(QPalette.Highlight, QColor("#D6EAF8"))
-    pal.setColor(QPalette.HighlightedText, QColor("#1C2833"))
-    pal.setColor(QPalette.ToolTipBase, QColor("#FFFFFF"))
-    pal.setColor(QPalette.ToolTipText, QColor("#1C2833"))
-    pal.setColor(QPalette.PlaceholderText, QColor("#8A94A6"))
-    app.setPalette(pal)
-    app.setStyleSheet(STYLE_SHEET)
+class _DesktopStyle(QProxyStyle):
+    def sizeFromContents(self, kind, option, size, widget=None):
+        if kind == QStyle.CT_PushButton and isinstance(widget, QPushButton):
+            return size + QSize(26, max(10, 27 - size.height()))
+        native_size = super().sizeFromContents(kind, option, size, widget)
+        if kind == QStyle.CT_HeaderSection and option.orientation == Qt.Horizontal:
+            native_size.setHeight(max(28, native_size.height()))
+        return native_size
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element != QStyle.PE_FrameTabWidget:
+            super().drawPrimitive(element, option, painter, widget)
+            return
+        painter.save()
+        painter.fillRect(option.rect, option.palette.window())
+        painter.setPen(QPen(option.palette.color(QPalette.Mid)))
+        painter.drawLine(option.rect.topLeft(), option.rect.topRight())
+        painter.restore()
+
+    def drawControl(self, element, option, painter, widget=None):
+        if element != QStyle.CE_HeaderSection or option.orientation != Qt.Horizontal:
+            super().drawControl(element, option, painter, widget)
+            return
+        painter.save()
+        painter.fillRect(option.rect, option.palette.alternateBase())
+        painter.setPen(QPen(option.palette.color(QPalette.Mid)))
+        painter.drawLine(option.rect.bottomLeft(), option.rect.bottomRight())
+        painter.restore()
+
+
+_COLORS = {
+    QPalette.Window: ("#F5F5F8", "#1E1E22"),
+    QPalette.WindowText: ("#222228", "#F0F0F3"),
+    QPalette.Base: ("#FFFFFF", "#242428"),
+    QPalette.AlternateBase: ("#F3F3F6", "#2B2B30"),
+    QPalette.Text: ("#222228", "#F0F0F3"),
+    QPalette.Button: ("#F0F0F4", "#303035"),
+    QPalette.ButtonText: ("#24242B", "#F0F0F3"),
+    QPalette.Highlight: ("#DCE7FB", "#32476B"),
+    QPalette.HighlightedText: ("#182747", "#F5F7FF"),
+    QPalette.ToolTipBase: ("#FBFBFC", "#303035"),
+    QPalette.ToolTipText: ("#222228", "#F0F0F3"),
+    QPalette.PlaceholderText: ("#5E5E69", "#B0B0B9"),
+    QPalette.Light: ("#FFFFFF", "#4C4C55"),
+    QPalette.Midlight: ("#E9E9EE", "#39393F"),
+    QPalette.Mid: ("#D4D4DC", "#38383F"),
+    QPalette.Dark: ("#A2A2AE", "#19191D"),
+    QPalette.Shadow: ("#686876", "#101013"),
+    QPalette.Link: ("#2A57A6", "#A3C3FF"),
+}
+
+
+def _palette(dark: bool) -> QPalette:
+    result = QPalette()
+    for role, colors in _COLORS.items():
+        result.setColor(role, QColor(colors[dark]))
+    for role in (QPalette.Text, QPalette.ButtonText, QPalette.WindowText):
+        result.setColor(QPalette.Disabled, role, QColor("#95959F" if dark else "#757581"))
+    return result
+
+
+def apply_theme(app: QApplication, dark: bool = False) -> None:
+    if not hasattr(app, "_glass_buttons"):
+        app.setStyle(_DesktopStyle("Fusion"))
+        app._glass_buttons = GlassButtons(app)
+        app._appearance_palettes = (_palette(False), _palette(True))
+    elif app.property("darkAppearance") == dark:
+        return
+    app.setProperty("darkAppearance", dark)
+    app.setPalette(app._appearance_palettes[dark])

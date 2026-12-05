@@ -158,6 +158,10 @@ class Database:
     def close(self):
         self.conn.close()
 
+    def change_token(self) -> tuple[int, int]:
+        external = self.conn.execute("PRAGMA data_version").fetchone()[0]
+        return self.conn.total_changes, external
+
     # ---------- persons ----------
     def add_person(self, name: str, student_no: str, bank_card: str, studio: str) -> int:
         name = name.strip()

@@ -4,7 +4,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
@@ -15,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from .dialogs import CategoryEditDialog
+from .glass_buttons import ToolbarGroup
 from .logo_footer import install_logo_overlay
 
 
@@ -23,7 +23,10 @@ class CategoriesTab(QWidget):
         super().__init__(parent)
         self.db = db
         root = QVBoxLayout(self)
-        top = QHBoxLayout()
+        toolbar = ToolbarGroup()
+        top = QHBoxLayout(toolbar)
+        top.setContentsMargins(8, 4, 4, 4)
+        top.setSpacing(3)
         self.ed_search = QLineEdit()
         self.ed_search.setPlaceholderText("按名称/备注搜索")
         self.ed_search.setClearButtonEnabled(True)
@@ -40,9 +43,12 @@ class CategoriesTab(QWidget):
             b = QPushButton(text)
             if role:
                 b.setProperty("actionRole", role)
+            b.setProperty("toolbarItem", True)
+            if slot == self._add:
+                b.setProperty("toolbarProminent", True)
             b.clicked.connect(slot)
             top.addWidget(b)
-        root.addLayout(top)
+        root.addWidget(toolbar)
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels(["选择", "竞赛栏目名称", "栏目备注"])
         hdr = self.table.horizontalHeader()
@@ -50,29 +56,32 @@ class CategoriesTab(QWidget):
         hdr.setSectionResizeMode(0, QHeaderView.Fixed)
         self.table.setColumnWidth(0, 40)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(26)
+        self.table.verticalHeader().setDefaultSectionSize(29)
+        self.table.setShowGrid(False)
+        self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.cellDoubleClicked.connect(self._on_double)
         root.addWidget(self.table)
-        hint = QLabel("操作说明：双击行可编辑；勾选后可「编辑勾选项 / 删除勾选项」（编辑需勾 1 条）。")
-        hint.setStyleSheet("color: #888;")
-        root.addWidget(hint)
         self._logo = install_logo_overlay(self)
         self._rows: list[dict] = []
         self.refresh()
 
-    def refresh(self):
+    def refresh_if_changed(self):
+        if self.db.change_token() != self._displayed_data:
+            self.refresh(checked_ids={row["id"] for row in self._checked()})
+
+    def refresh(self, *, checked_ids=()):
+        self._displayed_data = self.db.change_token()
         self._rows = self.db.list_categories(self.ed_search.text())
         self.table.setRowCount(len(self._rows))
         for r, c in enumerate(self._rows):
             cb = QTableWidgetItem()
             cb.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            cb.setCheckState(Qt.Unchecked)
+            cb.setCheckState(Qt.Checked if c["id"] in checked_ids else Qt.Unchecked)
             self.table.setItem(r, 0, cb)
             self.table.setItem(r, 1, QTableWidgetItem(str(c["name"])))
             self.table.setItem(r, 2, QTableWidgetItem(str(c["note"])))
-        self.table.verticalHeader().setDefaultSectionSize(28)
 
     def _checked(self) -> list[dict]:
         out = []

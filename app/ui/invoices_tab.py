@@ -6,10 +6,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, Lock
 
-from PySide6.QtCore import QDate, QEvent, QSize, Qt, QThread, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QPalette, QPen
+from PySide6.QtCore import QDate, QEvent, QSize, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QBrush, QColor, QDesktopServices, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QCheckBox,
     QComboBox,
     QDateEdit,
@@ -40,6 +41,7 @@ from ..invoice_files import archive_copy, check_input_size, file_hash, invoice_s
 from ..ocr_engine import ENGINE, ExtractedInvoice
 from ..parse_invoice import normalize_invoice_number
 from .dialogs import AssociateDialog, InvoiceEditDialog, TitleDialog
+from .glass_buttons import ToolbarGroup
 from .logo_footer import install_logo_overlay
 from .progress import ProgressDialog
 from .chinese import error_text
@@ -73,9 +75,8 @@ def _source_label(name: str, page: int, part: int = 0) -> str:
     return f"{name}（第 {page} 页{suffix}）"
 
 
-class StatusBorderDelegate(QStyledItemDelegate):
-    """按行绘制状态色边框：未报销=橙，已报销=绿。
-    首列画左框、末列画右框、所有列画上下框，整行看起来是一条连续边框。"""
+class InvoiceRowDelegate(QStyledItemDelegate):
+    """Keep the ledger opaque and use color only in the status column."""
 
     def paint(self, painter, option, index):
         table = option.widget
@@ -83,36 +84,30 @@ class StatusBorderDelegate(QStyledItemDelegate):
         row = index.row()
         col = index.column()
         if tab is not None and (invoice := tab._table_invoices.get(row)):
-            paid = invoice["status"] == STATUS_PAID
-            exported = invoice["status"] == STATUS_EXPORTED
-            duplicate = invoice["status"] == STATUS_DUPLICATES
+            status = invoice["status"]
         else:
             super().paint(painter, option, index)
             return
-        border = QColor("#27AE60") if paid else QColor("#E67E22")
-        bg = QColor("#E8F8F0") if paid else QColor("#FDF2E9")
-        if exported:
-            border, bg = QColor("#3478BC"), QColor("#E8F2FC")
-        elif duplicate:
-            border, bg = QColor("#85713A"), QColor("#FAF6E7")
-        text = QColor("#1C2833")
+        pal = option.palette
+        selected = bool(option.state & QStyle.State_Selected)
+        bg = pal.color(QPalette.Highlight if selected else QPalette.AlternateBase if row % 2 else QPalette.Base)
+        text = pal.color(QPalette.HighlightedText if selected else QPalette.Text)
+        if col == 9 and not selected:
+            dark = pal.color(QPalette.Window).lightness() < 128
+            status_colors = {
+                STATUS_PAID: ("#347451", "#9AD6AF"),
+                STATUS_EXPORTED: ("#365E9C", "#A5C1FF"),
+                STATUS_DUPLICATES: ("#6D516F", "#D1A8D8"),
+            }
+            text = QColor(status_colors.get(status, ("#835326", "#E1B991"))[dark])
         rect = option.rect
-        first_col = 0
-        last_col = table.columnCount() - 1 if table else 10
         painter.save()
         painter.fillRect(rect, bg)
-        pen = QPen(border, 2)
-        painter.setPen(pen)
-        # 上下横线（整行连续）
-        painter.drawLine(rect.topLeft(), rect.topRight())
+        painter.setPen(pal.color(QPalette.Mid))
         painter.drawLine(rect.bottomLeft(), rect.bottomRight())
-        if col == first_col:
-            painter.drawLine(rect.topLeft(), rect.bottomLeft())
-        if col == last_col:
-            painter.drawLine(rect.topRight(), rect.bottomRight())
         opt = type(option)(option)
         opt.rect = rect.adjusted(6 if col else 2, 2, -6, -2)
-        opt.background = bg
+        opt.backgroundBrush = QBrush(bg)
         opt.state &= ~QStyle.State_Selected
         pal = opt.palette
         pal.setColor(QPalette.Text, text)
@@ -483,10 +478,11 @@ class InvoicesTab(QWidget):
         self._table_invoices: dict[int, dict] = {}
         root = QVBoxLayout(self)
 
-        # 统计卡
-        stats_group = QWidget()
+        # 状态与操作分成两组，窗口变窄时分行。
+        stats_group = ToolbarGroup()
         stats = QHBoxLayout(stats_group)
-        stats.setContentsMargins(0, 0, 0, 0)
+        stats.setContentsMargins(4, 4, 4, 4)
+        stats.setSpacing(2)
         self.lbl_total = QLabel("总发票张数：0")
         self.lbl_paid = QPushButton("已报销：0")
         self.lbl_exported = QPushButton("已导出：0")
@@ -501,17 +497,18 @@ class InvoicesTab(QWidget):
             self.status_pages.addButton(button)
             button.clicked.connect(lambda _checked, page=status: self._select_status(page))
         self.lbl_unpaid.setChecked(True)
-        for lbl in (self.lbl_total, self.lbl_unpaid, self.lbl_exported, self.lbl_paid, self.lbl_duplicates):
-            lbl.setStyleSheet(
-                "font-size: 14px; font-weight: bold; padding: 6px 12px;"
-                "border: 1px solid #ccc; border-radius: 6px;"
-                if lbl is self.lbl_total else
-                "QPushButton {font-weight: bold;} QPushButton:checked {background: #D6EAF8;}"
-            )
-            stats.addWidget(lbl)
-        actions_group = QWidget()
+        self.lbl_total.setContentsMargins(8, 0, 9, 0)
+        for control in (self.lbl_total, self.lbl_unpaid, self.lbl_exported, self.lbl_paid, self.lbl_duplicates):
+            font = control.font()
+            font.setBold(True)
+            control.setFont(font)
+            if control is not self.lbl_total:
+                control.setProperty("toolbarItem", True)
+            stats.addWidget(control)
+        actions_group = ToolbarGroup()
         actions = QHBoxLayout(actions_group)
-        actions.setContentsMargins(0, 0, 0, 0)
+        actions.setContentsMargins(4, 4, 4, 4)
+        actions.setSpacing(2)
         btn_import = QPushButton("导入发票")
         btn_import.clicked.connect(self._import)
         btn_rebind = QPushButton("绑定／更换人员")
@@ -529,7 +526,9 @@ class InvoicesTab(QWidget):
             (btn_export, "success"), (btn_del, "danger"),
         ):
             button.setProperty("actionRole", role)
+        btn_import.setProperty("toolbarProminent", True)
         for b in (btn_import, btn_rebind, btn_batch, btn_gen, btn_export, btn_del):
+            b.setProperty("toolbarItem", True)
             actions.addWidget(b)
         self._home_actions = (btn_import, btn_batch, btn_gen)
         self.btn_rebind = btn_rebind
@@ -587,19 +586,22 @@ class InvoicesTab(QWidget):
         )
         hdr = self.table.horizontalHeader()
         # 窄列固定，宽列拉伸
-        widths = {0: 40, 1: 80, 2: 56, 3: 92, 4: 90, 5: 76, 10: 130}
+        number_width = max(170, self.table.fontMetrics().horizontalAdvance("0" * 20) + 18)
+        widths = {0: 40, 1: 72, 2: 56, 3: 104, 4: 76, 5: 76, 6: number_width, 9: 88, 10: 92}
         for col, w in widths.items():
             hdr.setSectionResizeMode(col, QHeaderView.Fixed)
             self.table.setColumnWidth(col, w)
-        for col in (6, 7, 8, 9):
+        for col in (7, 8):
             hdr.setSectionResizeMode(col, QHeaderView.Stretch)
+        self.table.horizontalHeaderItem(5).setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(26)
+        self.table.verticalHeader().setDefaultSectionSize(29)
+        self.table.setShowGrid(False)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.cellDoubleClicked.connect(self._on_double)
         self.table.invoice_tab = self
-        delegate = StatusBorderDelegate(self.table)
+        delegate = InvoiceRowDelegate(self.table)
         for col in range(0, 11):
             self.table.setItemDelegateForColumn(col, delegate)
         root.addWidget(self.table)
@@ -611,6 +613,7 @@ class InvoicesTab(QWidget):
             ("清空勾选", self._uncheck_all),
         ):
             b = QPushButton(text)
+            b.setProperty("toolbarItem", True)
             b.clicked.connect(slot)
             ops.addWidget(b)
             if slot == self._check_batches:
@@ -621,6 +624,7 @@ class InvoicesTab(QWidget):
         self.combo_batch.setMinimumWidth(180)
         ops.addWidget(self.combo_batch)
         btn_check_batch = QPushButton("勾选该批次")
+        btn_check_batch.setProperty("toolbarItem", True)
         btn_check_batch.clicked.connect(self._check_selected_batch)
         ops.addWidget(btn_check_batch)
         self._batch_actions.extend((batch_label, self.combo_batch, btn_check_batch))
@@ -631,6 +635,7 @@ class InvoicesTab(QWidget):
             ("取回报销单", self._retrieve_reimbursement),
         ):
             button = QPushButton(text)
+            button.setProperty("toolbarItem", True)
             button.clicked.connect(slot)
             ops.addWidget(button)
             if slot == self._mark_paid:
@@ -644,10 +649,14 @@ class InvoicesTab(QWidget):
         root.addLayout(ops)
 
         self.status_lbl = QLabel("")
-        self.status_lbl.setVisible(False)
+        self.status_lbl.setForegroundRole(QPalette.PlaceholderText)
         root.addWidget(self.status_lbl)
         self._logo = install_logo_overlay(self)
         self._rows: list[dict] = []
+        self._selection_update = QTimer(self)
+        self._selection_update.setSingleShot(True)
+        self._selection_update.timeout.connect(self._update_selection_summary)
+        self.table.itemChanged.connect(self._schedule_selection_summary)
         self._progress = None
         self._reparse_worker = None
         self._select_status(STATUS_UNPAID)
@@ -698,7 +707,12 @@ class InvoicesTab(QWidget):
     def _batch_key(self, invoice):
         return invoice["batch_id"] if self._status == STATUS_UNPAID else self._history_key(invoice)
 
+    def refresh_if_changed(self):
+        if self.db.change_token() != self._displayed_data:
+            self.refresh(checked_ids=self._checked_ids())
+
     def refresh(self, *, checked_ids=()):
+        self._displayed_data = self.db.change_token()
         date_from = ""
         date_to = ""
         if self.chk_date.isChecked():
@@ -742,7 +756,10 @@ class InvoicesTab(QWidget):
             if key is not None:
                 prefix = "收起" if key in self._expanded_batches else "展开"
                 button = QPushButton(f"{prefix} {self._history_label(key)}（{inv} 张）")
-                button.setStyleSheet("text-align: left; font-weight: bold;")
+                font = button.font()
+                font.setBold(True)
+                button.setFont(font)
+                button.setProperty("glassAlignLeft", True)
                 button.setToolTip(button.text())
                 button.clicked.connect(lambda _checked, group_key=key: self._toggle_history_batch(group_key))
                 self.table.setSpan(r, 0, 1, self.table.columnCount())
@@ -776,7 +793,11 @@ class InvoicesTab(QWidget):
                 batch,
             ]
             for c, v in enumerate(vals, 1):
-                self.table.setItem(r, c, QTableWidgetItem("" if v is None else str(v)))
+                label = "" if v is None else f"{v:.2f}" if c == 5 else str(v)
+                item = QTableWidgetItem(label)
+                if c == 5:
+                    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.table.setItem(r, c, item)
             source_label = _source_label(
                 inv["file_name"], inv["source_page"], inv["source_part"],
             )
@@ -785,7 +806,7 @@ class InvoicesTab(QWidget):
             elif issues := self._review_issues(inv):
                 source_label += "\n待核对：" + "、".join(issues)
             self.table.item(r, 0).setToolTip(source_label)
-            for column in (3, 6, 7, 10):
+            for column in (3, 6, 7, 8, 10):
                 item = self.table.item(r, column)
                 item.setToolTip(item.text())
         if not duplicates:
@@ -798,8 +819,22 @@ class InvoicesTab(QWidget):
         count = self.db.duplicate_import_count()
         self.lbl_duplicates.setText(f"重复发票：{count}")
         self.lbl_duplicates.setVisible(duplicates or bool(count))
-        self.status_lbl.setText("没有符合条件的重复发票" if duplicates else "当前页面没有符合条件的发票")
-        self.status_lbl.setVisible(not display_rows)
+        self._update_selection_summary()
+
+    def _schedule_selection_summary(self, item):
+        if item.column() == 0 and not self._selection_update.isActive():
+            self._selection_update.start(0)
+
+    def _update_selection_summary(self):
+        self._selection_update.stop()
+        if self._rows:
+            self.status_lbl.setText(f"当前显示 {len(self._rows)} 张  ·  已勾选 {len(self._checked_ids())} 张")
+        elif self.table.rowCount():
+            self.status_lbl.setText(f"{self.table.rowCount()} 个批次  ·  已勾选 0 张")
+        elif self._status == STATUS_DUPLICATES:
+            self.status_lbl.setText("没有符合条件的重复发票")
+        else:
+            self.status_lbl.setText("当前页面没有符合条件的发票")
 
     def _refresh_batch_combo(self):
         prev = self.combo_batch.currentData()

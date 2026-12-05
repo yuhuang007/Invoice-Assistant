@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from .. import excel_io
 from .dialogs import PersonEditDialog
+from .glass_buttons import ToolbarGroup
 from .logo_footer import install_logo_overlay
 from .progress import ProgressDialog
 from .chinese import error_text
@@ -32,13 +33,21 @@ class PersonsTab(QWidget):
         self.config = config
         root = QVBoxLayout(self)
 
-        top = QHBoxLayout()
+        toolbar = ToolbarGroup()
+        top = QHBoxLayout(toolbar)
+        top.setContentsMargins(8, 4, 4, 4)
+        top.setSpacing(3)
         self.lbl_count = QLabel("当前人员总数：0")
-        self.lbl_count.setStyleSheet("font-size: 16px; font-weight: bold; padding: 4px;")
+        count_font = self.lbl_count.font()
+        count_font.setPixelSize(16)
+        count_font.setBold(True)
+        self.lbl_count.setFont(count_font)
+        self.lbl_count.setContentsMargins(4, 4, 4, 4)
         top.addWidget(self.lbl_count)
         top.addStretch()
         self.ed_search = QLineEdit()
-        self.ed_search.setPlaceholderText("按姓名/学号/卡号/工作室搜索")
+        self.ed_search.setPlaceholderText("搜索人员")
+        self.ed_search.setToolTip("姓名、学号、银行卡号或工作室")
         self.ed_search.setClearButtonEnabled(True)
         self.ed_search.setMaximumWidth(260)
         self.ed_search.textChanged.connect(self.refresh)
@@ -56,9 +65,12 @@ class PersonsTab(QWidget):
             b = QPushButton(text)
             if role:
                 b.setProperty("actionRole", role)
+            b.setProperty("toolbarItem", True)
+            if slot == self._add:
+                b.setProperty("toolbarProminent", True)
             b.clicked.connect(slot)
             top.addWidget(b)
-        root.addLayout(top)
+        root.addWidget(toolbar)
 
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(
@@ -69,25 +81,29 @@ class PersonsTab(QWidget):
         hdr.setSectionResizeMode(0, QHeaderView.Fixed)
         self.table.setColumnWidth(0, 40)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(26)
+        self.table.verticalHeader().setDefaultSectionSize(29)
+        self.table.setShowGrid(False)
+        self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.cellDoubleClicked.connect(self._on_double)
         root.addWidget(self.table)
-        hint = QLabel("操作说明：双击行可编辑；勾选后可「编辑勾选项 / 删除勾选项」（编辑需勾 1 人）。")
-        hint.setStyleSheet("color: #888;")
-        root.addWidget(hint)
         self._logo = install_logo_overlay(self)
         self._rows: list[dict] = []
         self.refresh()
 
-    def refresh(self):
+    def refresh_if_changed(self):
+        if self.db.change_token() != self._displayed_data:
+            self.refresh(checked_ids={row["id"] for row in self._checked()})
+
+    def refresh(self, *, checked_ids=()):
+        self._displayed_data = self.db.change_token()
         self._rows = self.db.list_persons(self.ed_search.text())
         self.table.setRowCount(len(self._rows))
         for r, p in enumerate(self._rows):
             cb = QTableWidgetItem()
             cb.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            cb.setCheckState(Qt.Unchecked)
+            cb.setCheckState(Qt.Checked if p["id"] in checked_ids else Qt.Unchecked)
             cb.setText("")
             self.table.setItem(r, 0, cb)
             for c, v in enumerate(

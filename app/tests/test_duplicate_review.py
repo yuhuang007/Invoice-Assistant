@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButto
 
 from app.config import Config
 from app.db import Database, STATUS_UNPAID
-from app.theme import STYLE_SHEET
+from app.theme import apply_theme
 from app.ui.invoices_tab import ImportWorker, InvoicesTab
 from app.tests.test_invoice_workflow import MERGED, SINGLE
 
@@ -197,7 +197,7 @@ class DuplicateReviewTests(unittest.TestCase):
             db.record_reimbursement([iid], report)
             db.mark_invoices_paid([iid])
             tab = InvoicesTab(db, Config())
-            tab.setStyleSheet(STYLE_SHEET)
+            apply_theme(self.app)
             tab.setFont(QFont("Microsoft YaHei UI", 17))
             tab.resize(1350, 600)
             tab.show()
@@ -214,7 +214,7 @@ class DuplicateReviewTests(unittest.TestCase):
         with self.open_db(self.root / "app.db") as db:
             tab = InvoicesTab(db, Config())
             self.addCleanup(tab.close)
-            tab.setStyleSheet(STYLE_SHEET)
+            apply_theme(self.app)
             tab.setFont(QFont("Microsoft YaHei UI", 10))
             tab.resize(1500, 600)
             tab.show()
